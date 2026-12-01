@@ -481,17 +481,29 @@ type ValidationError = Partial<Record<keyof IBuyer, string>>;
 #### События
 - Клик по кнопке генерирует `success:close`.
 
+## Презентер
+
+Презентер содержит бизнес-логику приложения и связывает Модели с Представлениями через события. Код находится в `src/main.ts`.
+
+Презентер подписывается на события от View и моделей, вызывает методы моделей для изменения данных и методы View для обновления интерфейса. Сами компоненты не знают друг о друге — вся связь идёт через брокер событий.
+
+При старте приложения презентер создаёт экземпляры API, моделей (`ProductCatalog`, `Cart`, `Buyer`) и всех View-компонентов, настраивает подписки на события и запускает загрузку товаров с сервера.
+
 ## Сводная таблица событий
 
-| Класс | Действие пользователя | Генерируемое событие | Передаваемые данные |
-| :--- | :--- | :--- | :--- |
-| `Header` | Клик на иконку корзины | `basket:open` | - |
-| `CardCatalog` | Клик на карточку в каталоге | `card:select` | `{ id: string }` |
-| `CardPreview` | Клик на кнопку «В корзину» / «Удалить» | `card:action` | - |
-| `CardBasket` | Клик на кнопку удаления в корзине | `basket:remove` | `{ id: string }` |
-| `Basket` | Клик на кнопку «Оформить» | `order:open` | - |
-| `OrderForm` | Клик на «Далее» | `order:submit` | Данные формы |
-| `ContactsForm` | Изменение поля | `form:change` | `{ [field]: value }` |
-| `ContactsForm` | Клик на «Оплатить» | `contacts:submit` | Данные формы |
-| `Success` | Клик на «За новыми покупками!» | `success:close` | - |
-| `Modal` | Клик на крестик / оверлей | `modal:close` | - |
+| Событие | Источник | Действие презентера |
+| :--- | :--- | :--- |
+| `products:loaded` | Презентер | Рендерит каталог в `Gallery` |
+| `card:select` | `CardCatalog` | Сохраняет товар в `ProductCatalog`, открывает превью |
+| `product:change` | Презентер | Рендерит `CardPreview` в `Modal` |
+| `card:action` | `CardPreview` | Добавляет/удаляет товар в `Cart` |
+| `basket:open` | `Header` | Открывает `Modal` с корзиной |
+| `basket:remove` | `CardBasket` | Удаляет товар из `Cart` |
+| `cart:change` | Презентер | Перерисовывает корзину, обновляет счётчик в `Header` |
+| `order:open` | `Basket` | Показывает `OrderForm` |
+| `order:submit` | `OrderForm` | Показывает `ContactsForm` |
+| `contacts:submit` | `ContactsForm` | Отправляет заказ через `LarekApi`, показывает `Success` |
+| `form:change` | `OrderForm`, `ContactsForm` | Обновляет модель `Buyer` |
+| `buyer:change` | Презентер | Валидирует данные, обновляет состояние форм |
+| `modal:close` | `Modal` | Закрывает модальное окно |
+| `success:close` | `Success` | Закрывает окно успешного заказа |
