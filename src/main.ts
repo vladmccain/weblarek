@@ -1,126 +1,226 @@
 import './scss/styles.scss';
 
-import { apiProducts } from './utils/data';
+import { API_URL } from './utils/constants';
+import { cloneTemplate, ensureElement } from './utils/utils';
+
+import { IOrderRequest, IBuyer } from './types/index';
+
+import { Api } from './components/base/Api';
+import { LarekApi } from './components/Models/LarekApi';
+
 import { ProductCatalog } from './components/Models/ProductCatalog';
 import { Cart } from './components/Models/Cart';
 import { Buyer } from './components/Models/Buyer';
-import { TPayment } from './types/index';
-import { Api } from './components/base/Api';
-import { LarekApi } from './components/Models/LarekApi';
-import { API_URL } from './utils/constants';
 
-// 1. Проверка класса ProductCatalog
+import { EventEmitter } from './components/base/Events';
 
-const productsModel = new ProductCatalog();
+import { Header } from './components/view/Header';
+import { Gallery } from './components/view/Gallery';
+import { Modal } from './components/view/Modal';
+import { CardCatalog } from './components/view/CardCatalog';
+import { CardPreview } from './components/view/CardPreview';
+import { CardBasket } from './components/view/CardBasket';
+import { Basket } from './components/view/Basket';
+import { OrderForm } from './components/view/OrderForm';
+import { ContactsForm } from './components/view/ContactsForm';
+import { Success } from './components/view/Success';
 
-console.log('ProductCatalog');
+// Инициализация
 
-// Проверяем setProducts и getProducts
-productsModel.setProducts(apiProducts.items);
-console.log('Массив товаров из каталога:', productsModel.getProducts());
+const events = new EventEmitter();
 
-// Проверяем getProduct - получаем товар по id
-const firstProductId = apiProducts.items[0].id;
-console.log(`Товар с id "${firstProductId}":`, productsModel.getProduct(firstProductId));
-
-// Проверяем getProduct - случай, когда товара нет
-console.log('Товар с несуществующим id:', productsModel.getProduct('non-existent-id'));
-
-// Проверяем setSelectedProduct и getSelectedProduct
-const selectedProduct = apiProducts.items[1];
-productsModel.setSelectedProduct(selectedProduct);
-console.log('Выбранный для подробного отображения товар:', productsModel.getSelectedProduct());
-
-// 2. Проверка класса Cart
-
-console.log('\nCart');
-
-const cartModel = new Cart();
-
-// Проверяем addItem и getItems
-const product1 = apiProducts.items[0];
-const product2 = apiProducts.items[1];
-const product3 = apiProducts.items[2];
-
-cartModel.addItem(product1);
-cartModel.addItem(product2);
-cartModel.addItem(product3);
-console.log('Товары в корзине после добавления 3 штук:', cartModel.getItems());
-
-// Проверяем getCount
-console.log('Количество товаров в корзине:', cartModel.getCount());
-
-// Проверяем getTotal
-console.log('Общая стоимость товаров в корзине:', cartModel.getTotal());
-
-// Проверяем hasItem
-console.log(`Есть ли товар "${product1.title}" в корзине:`, cartModel.hasItem(product1.id));
-console.log('Есть ли несуществующий товар в корзине:', cartModel.hasItem('non-existent-id'));
-
-// Проверяем removeItem
-cartModel.removeItem(product2);
-console.log('Товары в корзине после удаления второго:', cartModel.getItems());
-console.log('Количество товаров после удаления:', cartModel.getCount());
-console.log('Общая стоимость после удаления:', cartModel.getTotal());
-
-// Проверяем clearCart
-cartModel.clearCart();
-console.log('Товары в корзине после очистки:', cartModel.getItems());
-console.log('Количество товаров после очистки:', cartModel.getCount());
-
-// 3. Проверка класса Buyer
-
-console.log('\nBuyer ');
-
-const buyerModel = new Buyer();
-
-// Проверяем валидацию пустых полей
-console.log('Валидация пустых полей:', buyerModel.validate());
-
-// Проверяем сеттеры - заполняем поля по одному
-buyerModel.setPayment('card' as TPayment);
-buyerModel.setEmail('vladmccain@yandex.ru');
-console.log('Данные после заполнения payment и email:', buyerModel.getOrderData());
-console.log('Валидация после частичного заполнения:', buyerModel.validate());
-
-buyerModel.setPhone('+7 (999) 755-62-43');
-buyerModel.setAddress('г. Орёл, ул. Алроса, д. 5');
-console.log('Данные после полного заполнения:', buyerModel.getOrderData());
-console.log('Валидация после полного заполнения:', buyerModel.validate());
-
-// Проверяем getOrderData
-console.log('Итоговый объект данных покупателя:', buyerModel.getOrderData());
-
-// Проверяем clearBuyer
-buyerModel.clearBuyer();
-console.log('Данные после очистки:', buyerModel.getOrderData());
-console.log('Валидация после очистки:', buyerModel.validate());
-
-// 4. Проверка работы с сервером
-
-console.log('\nРабота с сервером');
-
-// Создаём базовый HTTP-клиент без авторизации
 const api = new Api(API_URL);
-
-// Создаём специализированный API для «Веб-ларёк»
 const larekApi = new LarekApi(api);
 
-// Получаем товары с сервера
-larekApi.getProducts()
-  .then((data) => {
-    console.log('Ответ от сервера:', data);
-    
-    // Берём массив товаров из полученного объекта
-    const productsFromServer = data.items;
-    console.log('Массив товаров из ответа сервера:', productsFromServer);
-    
-    // Сохраняем массив товаров в модели данных каталога
-    productsModel.setProducts(productsFromServer);
-    
-    // Выводим сохранённый каталог из модели в консоль
-    console.log('Каталог, сохранённый в модели ProductCatalog:', productsModel.getProducts());
-  })
-  .catch((err) => {
-    console.error('Ошибка при получении товаров с сервера:', err);
+const productCatalog = new ProductCatalog();
+const cart = new Cart();
+const buyer = new Buyer();
+
+const header = new Header(events, ensureElement<HTMLElement>('.header'));
+const gallery = new Gallery(ensureElement<HTMLElement>('.gallery'));
+const modal = new Modal(events, ensureElement<HTMLElement>('#modal-container'));
+
+const basketView = new Basket(events, cloneTemplate<HTMLElement>('#basket'));
+const orderForm = new OrderForm(events, cloneTemplate<HTMLFormElement>('#order'));
+const contactsForm = new ContactsForm(events, cloneTemplate<HTMLFormElement>('#contacts'));
+const successView = new Success(events, cloneTemplate<HTMLElement>('#success'));
+const previewCard = new CardPreview(events, cloneTemplate<HTMLElement>('#card-preview'));
+
+// Презентер: обработчики событий
+
+// Рендер каталога после загрузки товаров
+events.on('products:loaded', () => {
+  const cards = productCatalog.getProducts().map((product) => {
+    const card = new CardCatalog(cloneTemplate<HTMLElement>('#card-catalog'), {
+      onClick: () => events.emit('card:select', { id: product.id }),
+    });
+    return card.render({
+      title: product.title,
+      price: product.price,
+      image: product.image,
+      category: product.category,
+    });
   });
+  gallery.render({ catalog: cards });
+});
+
+// Клик по карточке в каталоге
+events.on('card:select', (data: { id: string }) => {
+  const product = productCatalog.getProduct(data.id);
+  if (product) {
+    productCatalog.setSelectedProduct(product);
+    events.emit('product:change');
+  }
+});
+
+// Открытие превью выбранного товара
+events.on('product:change', () => {
+  const product = productCatalog.getSelectedProduct();
+  if (!product) return;
+
+  const hasInCart = cart.hasItem(product.id);
+  const isUnavailable = product.price === null;
+  const buttonText = isUnavailable
+    ? 'Недоступно'
+    : hasInCart
+    ? 'Удалить из корзины'
+    : 'В корзину';
+
+  modal.content = previewCard.render({
+    title: product.title,
+    price: product.price,
+    description: product.description,
+    image: product.image,
+    category: product.category,
+    buttonText,
+    buttonDisabled: isUnavailable,
+  });
+  modal.open();
+});
+
+// Кнопка «В корзину» / «Удалить» в превью
+events.on('card:action', () => {
+  const product = productCatalog.getSelectedProduct();
+  if (!product) return;
+
+  if (cart.hasItem(product.id)) {
+    cart.removeItem(product);
+  } else {
+    cart.addItem(product);
+  }
+  events.emit('cart:change');
+  modal.close();
+});
+
+// Открытие корзины из шапки
+events.on('basket:open', () => {
+  modal.content = basketView.render();
+  modal.open();
+});
+
+// Удаление позиции из корзины
+events.on('basket:remove', (data: { id: string }) => {
+  const product = productCatalog.getProduct(data.id);
+  if (product) {
+    cart.removeItem(product);
+    events.emit('cart:change');
+  }
+});
+
+// Перерисовка корзины и счётчика
+events.on('cart:change', () => {
+  const items = cart.getItems().map((item, index) => {
+    const card = new CardBasket(cloneTemplate<HTMLElement>('#card-basket'), {
+      onClick: () => events.emit('basket:remove', { id: item.id }),
+    });
+    return card.render({
+      title: item.title,
+      price: item.price,
+      index: index + 1,
+    });
+  });
+
+  basketView.render({
+    items,
+    total: cart.getTotal(),
+    buttonDisabled: cart.getCount() === 0,
+  });
+  header.counter = cart.getCount();
+});
+
+// Переход к форме контактов
+events.on('order:open', () => {
+  modal.content = orderForm.render();
+});
+events.on('order:submit', () => {
+  modal.content = contactsForm.render();
+});
+
+// Отправка заказа на сервер
+events.on('contacts:submit', () => {
+  const buyerData = buyer.getOrderData();
+  const order: IOrderRequest = {
+    payment: buyerData.payment,
+    email: buyerData.email,
+    phone: buyerData.phone,
+    address: buyerData.address,
+    total: cart.getTotal(),
+    items: cart.getItems().map((item) => item.id),
+  };
+
+  larekApi
+    .createOrder(order)
+    .then((response) => {
+      cart.clearCart();
+      buyer.clearBuyer();
+      events.emit('cart:change');
+      modal.content = successView.render({ total: response.total });
+    })
+    .catch((error) => console.error('Ошибка при оформлении заказа:', error));
+});
+
+// Ввод в поля форм
+events.on('form:change', (data: Record<string, string>) => {
+  const field = Object.keys(data)[0] as keyof IBuyer;
+  const value = data[field];
+
+  if (field === 'payment') buyer.setPayment(value as IBuyer['payment']);
+  if (field === 'address') buyer.setAddress(value);
+  if (field === 'email') buyer.setEmail(value);
+  if (field === 'phone') buyer.setPhone(value);
+
+  events.emit('buyer:change');
+});
+
+// Обновление состояния форм по данным покупателя
+events.on('buyer:change', () => {
+  const errors = buyer.validate();
+  const data = buyer.getOrderData();
+
+  orderForm.payment = data.payment;
+  orderForm.address = data.address;
+  orderForm.valid = !errors.payment && !errors.address;
+  orderForm.errors = errors.payment || errors.address || '';
+
+  contactsForm.email = data.email;
+  contactsForm.phone = data.phone;
+  contactsForm.valid = !errors.email && !errors.phone;
+  contactsForm.errors = errors.email || errors.phone || '';
+});
+
+// Закрытие модалки
+events.on('success:close', () => modal.close());
+events.on('modal:close', () => modal.close());
+
+// Старт приложения
+
+cart.clearCart();
+buyer.clearBuyer();
+
+larekApi
+  .getProducts()
+  .then((response) => {
+    productCatalog.setProducts(response.items);
+    events.emit('products:loaded');
+  })
+  .catch((error) => console.error('Ошибка при загрузке товаров:', error));

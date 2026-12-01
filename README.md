@@ -257,3 +257,241 @@ type ValidationError = Partial<Record<keyof IBuyer, string>>;
 
 - `getProducts(): Promise<IProductListResponse>` - осуществляет GET-запрос к ресурсу `/product/` и возвращает объект, содержащий массив доступных товаров
 - `createOrder(order: IOrderRequest): Promise<IOrderResponse>` - выполняет POST-запрос на эндпоинт `/order/` с данными заказа и возвращает объект, подтверждающий покупку на определённую сумму
+
+## Слой представления (View)
+
+Классы слоя представления отвечают исключительно за отображение данных на странице и фиксацию действий пользователя. Они не содержат бизнес-логики, не обращаются к серверу и не работают с моделями данных напрямую. Любое действие пользователя (клик, ввод данных) генерирует событие, которое обрабатывает Презентер.
+
+### Иерархия классов
+
+1. **Базовый класс `Component`** (уже описан в стартере) - основа для всех UI-компонентов.
+2. **Иерархия карточек:** `Card` (абстрактный родитель) → `CardCatalog`, `CardPreview`, `CardBasket` (дочерние).
+3. **Иерархия форм:** `Form` (абстрактный родитель) → `OrderForm`, `ContactsForm` (дочерние).
+4. **Самостоятельные компоненты:** `Modal`, `Gallery`, `Header`, `Basket`, `Success`.
+
+### Класс Header
+
+Отвечает за отображение шапки сайта, содержащей логотип и кнопку открытия корзины со счётчиком.
+
+#### Конструктор
+`constructor(events: IEvents, container: HTMLElement)` - принимает брокер событий и элемент `.header`.
+
+#### Поля класса
+- `protected events: IEvents` - брокер событий.
+- `protected basketButton: HTMLButtonElement` - кнопка открытия корзины (`.header__basket`).
+- `protected counterElement: HTMLElement` - элемент для отображения количества товаров в корзине (`.header__basket-counter`).
+
+#### Методы класса
+- `set counter(value: number)` - обновляет число в счётчике.
+
+#### События
+- При клике на кнопку генерирует событие `basket:open`.
+
+### Класс Gallery
+
+Отвечает за отображение главной страницы, в частности, за рендеринг сетки каталога товаров.
+
+#### Конструктор
+`constructor(container: HTMLElement)` - принимает элемент `main.gallery`.
+
+#### Методы класса
+- `set catalog(items: HTMLElement[])` - заменяет содержимое каталога переданными карточками.
+
+### Класс Modal
+
+Отвечает за отображение модального окна. **Не имеет дочерних классов.** Принимает любой независимый компонент в качестве содержимого.
+
+#### Конструктор
+`constructor(events: IEvents, container: HTMLElement)` - принимает ссылку на DOM-элемент обёртки модального окна (`#modal-container`).
+
+#### Поля класса
+- `protected closeButton: HTMLButtonElement` - кнопка закрытия модального окна (`.modal__close`).
+- `protected contentElement: HTMLElement` - элемент, в который рендерится содержимое модального окна (`.modal__content`).
+
+#### Методы класса
+- `set content(element: HTMLElement)` - заменяет текущее содержимое модального окна на переданный DOM-элемент.
+- `open(): void` - открывает модальное окно, добавляет класс `modal_active`.
+- `close(): void` - закрывает модальное окно, убирает класс `modal_active` и очищает контент.
+
+#### События
+- Клик по крестику или по оверлею вне окна генерирует `modal:close`. Пока окно открыто, страница не прокручивается.
+
+### Абстрактный класс Card (базовый для карточек)
+
+Родительский класс для всех типов карточек товаров. Выносит общий функционал рендеринга базовых данных товара. **Не может быть инстанцирован напрямую.**
+
+#### Конструктор
+`constructor(container: HTMLElement)` - принимает корневой элемент карточки, склонированный из шаблона.
+
+#### Поля класса
+- `protected titleElement: HTMLElement` - название товара (`.card__title`).
+- `protected priceElement: HTMLElement` - цена товара (`.card__price`).
+
+#### Методы класса
+- `set title(value: string)` - выводит название товара.
+- `set price(value: number | null)` - выводит цену товара в формате «750 синапсов» или «Бесценно», если цены нет.
+
+### Класс CardCatalog (наследует Card)
+
+Отвечает за отображение карточки товара в сетке каталога на главной странице (шаблон `#card-catalog`).
+
+#### Конструктор
+`constructor(container: HTMLElement, actions?: ICardActions)` - принимает разметку карточки и обработчик клика по ней.
+
+#### Поля класса
+- `protected imageElement: HTMLImageElement` - изображение товара (`.card__image`).
+- `protected categoryElement: HTMLElement` - категория товара (`.card__category`).
+
+#### Методы класса
+- `set image(value: string)` - устанавливает изображение.
+- `set category(value: string)` - выводит текст категории и устанавливает модификатор фона по объекту `categoryMap` из `src/utils/constants.ts`.
+
+#### События
+- Клик по карточке вызывает `actions.onClick`, который в презентере генерирует `card:select`.
+
+### Класс CardPreview (наследует Card)
+
+Отвечает за отображение детальной информации о товаре внутри модального окна (шаблон `#card-preview`).
+
+#### Конструктор
+`constructor(events: IEvents, container: HTMLElement)` - принимает брокер событий и разметку карточки.
+
+#### Поля класса
+- `protected events: IEvents` - брокер событий.
+- `protected imageElement: HTMLImageElement` - изображение товара (`.card__image`).
+- `protected categoryElement: HTMLElement` - категория товара (`.card__category`).
+- `protected descriptionElement: HTMLElement` - описание товара (`.card__text`).
+- `protected buttonElement: HTMLButtonElement` - кнопка покупки или удаления (`.card__button`).
+
+#### Методы класса
+- `set image(value: string)` - устанавливает изображение.
+- `set category(value: string)` - выводит текст категории и устанавливает модификатор фона по объекту `categoryMap`.
+- `set description(value: string)` - выводит описание.
+- `set buttonText(value: string)` - устанавливает текст кнопки.
+- `set buttonDisabled(value: boolean)` - блокирует или разблокирует кнопку.
+
+#### События
+- Клик по кнопке генерирует `card:action` без данных. Решение, что делать с товаром (добавить в корзину или удалить), принимает презентер, получая текущий товар из `ProductCatalog.getSelectedProduct()`.
+
+### Класс CardBasket (наследует Card)
+
+Отвечает за отображение информации о товаре в списке корзины (шаблон `#card-basket`).
+
+#### Конструктор
+`constructor(container: HTMLElement, actions?: ICardActions)` - принимает разметку карточки и обработчик клика по кнопке удаления.
+
+#### Поля класса
+- `protected indexElement: HTMLElement` - порядковый номер товара в корзине (`.basket__item-index`).
+- `protected deleteButton: HTMLButtonElement` - кнопка удаления товара из корзины (`.basket__item-delete`).
+
+#### Методы класса
+- `set index(value: number)` - выводит порядковый номер товара в корзине.
+
+#### События
+- Клик по кнопке удаления вызывает `actions.onClick`, который в презентере генерирует `basket:remove`.
+
+### Класс Basket
+
+Отвечает за отображение содержимого модального окна корзины: списка товаров, итоговой суммы и кнопки оформления (шаблон `#basket`).
+
+#### Конструктор
+`constructor(events: IEvents, container: HTMLElement)` - принимает брокер событий и разметку корзины.
+
+#### Поля класса
+- `protected events: IEvents` - брокер событий.
+- `protected listElement: HTMLElement` - контейнер для списка товаров (`.basket__list`).
+- `protected totalElement: HTMLElement` - элемент для отображения итоговой стоимости (`.basket__price`).
+- `protected orderButton: HTMLButtonElement` - кнопка «Оформить» (`.basket__button`).
+
+#### Методы класса
+- `set items(items: HTMLElement[])` - отрисовывает список `CardBasket`. Если массив пуст, список остаётся без дочерних элементов, а надпись «Корзина пуста» выводится стилями `basket.scss` для пустого списка.
+- `set total(value: number)` - выводит итоговую стоимость товаров.
+- `set buttonDisabled(value: boolean)` - блокирует или разблокирует кнопку «Оформить».
+
+#### События
+- При клике на кнопку «Оформить» генерирует событие `order:open`.
+
+### Абстрактный класс Form (базовый для форм)
+
+Родительский класс для всех форм ввода. Отвечает за привязку значений к полям, отображение ошибок валидации и управление состоянием кнопки отправки. **Не может быть инстанцирован напрямую.**
+
+#### Конструктор
+`constructor(events: IEvents, container: HTMLFormElement)` - принимает брокер событий и элемент формы, склонированный из шаблона.
+
+#### Поля класса
+- `protected events: IEvents` - брокер событий.
+- `protected submitButton: HTMLButtonElement` - кнопка отправки формы (`button[type="submit"]`).
+- `protected errorsElement: HTMLElement` - контейнер для сообщений об ошибках (`.form__errors`).
+
+#### Методы класса
+- `protected inputChange(field: keyof T, value: string): void` - метод, который генерирует событие `form:change` с объектом `{ [field]: value }`. Вызывается при изменении любого поля формы.
+- `set valid(value: boolean)` - разблокирует кнопку отправки, если `true`, и блокирует, если `false`.
+- `set errors(value: string)` - выводит текст ошибок.
+
+#### События
+- Ввод в любое поле формы вызывает `inputChange`, который генерирует `form:change`.
+- Отправка формы генерирует `<имя формы>:submit`.
+
+### Класс OrderForm (наследует Form)
+
+Отвечает за первый шаг оформления заказа: выбор способа оплаты и ввод адреса доставки (шаблон `#order`).
+
+#### Конструктор
+`constructor(events: IEvents, container: HTMLFormElement)` - принимает брокер событий и разметку для способа оплаты и адреса доставки.
+
+#### Поля класса
+- `protected cardButton: HTMLButtonElement` - кнопка выбора оплаты картой (онлайн).
+- `protected cashButton: HTMLButtonElement` - кнопка выбора оплаты наличными (при получении).
+- `protected addressInput: HTMLInputElement` - поле адреса (`[name="address"]`).
+
+#### Методы класса
+- `set payment(value: TPayment | null)` - выделяет кнопку выбранного способа оплаты.
+- `set address(value: string)` - устанавливает значение поля адреса.
+
+### Класс ContactsForm (наследует Form)
+
+Отвечает за второй шаг оформления заказа: ввод email и телефона (шаблон `#contacts`).
+
+#### Конструктор
+`constructor(events: IEvents, container: HTMLFormElement)` - принимает брокер событий и разметку для электронной почты и телефона.
+
+#### Поля класса
+- `protected emailInput: HTMLInputElement` - поле почты (`[name="email"]`).
+- `protected phoneInput: HTMLInputElement` - поле телефона (`[name="phone"]`).
+
+#### Методы класса
+- `set email(value: string)` - устанавливает значение поля почты.
+- `set phone(value: string)` - устанавливает значение поля телефона.
+
+### Класс Success
+
+Сообщение об успешном оформлении заказа (шаблон `#success`).
+
+#### Конструктор
+`constructor(events: IEvents, container: HTMLElement)` - принимает брокер событий и разметку для отображения, что заказ оформлен.
+
+#### Поля класса
+- `protected events: IEvents` - брокер событий.
+- `protected descriptionElement: HTMLElement` - уведомление об успешном оформлении заказа (`.order-success__description`).
+- `protected closeButton: HTMLButtonElement` - кнопка «За новыми покупками!» (`.order-success__close`).
+
+#### Методы класса
+- `set total(value: number)` - выводит списанную сумму: «Списано 2200 синапсов».
+
+#### События
+- Клик по кнопке генерирует `success:close`.
+
+## Сводная таблица событий
+
+| Класс | Действие пользователя | Генерируемое событие | Передаваемые данные |
+| :--- | :--- | :--- | :--- |
+| `Header` | Клик на иконку корзины | `basket:open` | - |
+| `CardCatalog` | Клик на карточку в каталоге | `card:select` | `{ id: string }` |
+| `CardPreview` | Клик на кнопку «В корзину» / «Удалить» | `card:action` | - |
+| `CardBasket` | Клик на кнопку удаления в корзине | `basket:remove` | `{ id: string }` |
+| `Basket` | Клик на кнопку «Оформить» | `order:open` | - |
+| `OrderForm` | Клик на «Далее» | `order:submit` | Данные формы |
+| `ContactsForm` | Изменение поля | `form:change` | `{ [field]: value }` |
+| `ContactsForm` | Клик на «Оплатить» | `contacts:submit` | Данные формы |
+| `Success` | Клик на «За новыми покупками!» | `success:close` | - |
+| `Modal` | Клик на крестик / оверлей | `modal:close` | - |
