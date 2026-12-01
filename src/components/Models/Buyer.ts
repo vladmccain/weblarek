@@ -1,3 +1,4 @@
+import { IEvents } from '../base/Events';
 import { TPayment, IBuyer, ValidationError } from '../../types/index';
 
 export class Buyer {
@@ -6,20 +7,26 @@ export class Buyer {
   private phone: string = '';
   private address: string = '';
 
+  constructor(protected events: IEvents) {}
+
   setPayment(payment: TPayment): void {
     this.payment = payment;
+    this.events.emit('buyer:change');
   }
 
   setEmail(email: string): void {
     this.email = email;
+    this.events.emit('buyer:change');
   }
 
   setPhone(phone: string): void {
     this.phone = phone;
+    this.events.emit('buyer:change');
   }
 
   setAddress(address: string): void {
     this.address = address;
+    this.events.emit('buyer:change');
   }
 
   getOrderData(): IBuyer {
@@ -36,6 +43,7 @@ export class Buyer {
     this.email = '';
     this.phone = '';
     this.address = '';
+    this.events.emit('buyer:change');
   }
 
   validate(): ValidationError {

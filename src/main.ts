@@ -32,9 +32,9 @@ const events = new EventEmitter();
 const api = new Api(API_URL);
 const larekApi = new LarekApi(api);
 
-const productCatalog = new ProductCatalog();
-const cart = new Cart();
-const buyer = new Buyer();
+const productCatalog = new ProductCatalog(events);
+const cart = new Cart(events);
+const buyer = new Buyer(events);
 
 const header = new Header(events, ensureElement<HTMLElement>('.header'));
 const gallery = new Gallery(ensureElement<HTMLElement>('.gallery'));
@@ -49,7 +49,7 @@ const previewCard = new CardPreview(events, cloneTemplate<HTMLElement>('#card-pr
 // Презентер: обработчики событий
 
 // Рендер каталога после загрузки товаров
-events.on('products:loaded', () => {
+events.on('catalog:change', () => {
   const cards = productCatalog.getProducts().map((product) => {
     const card = new CardCatalog(cloneTemplate<HTMLElement>('#card-catalog'), {
       onClick: () => events.emit('card:select', { id: product.id }),
@@ -69,7 +69,6 @@ events.on('card:select', (data: { id: string }) => {
   const product = productCatalog.getProduct(data.id);
   if (product) {
     productCatalog.setSelectedProduct(product);
-    events.emit('product:change');
   }
 });
 
@@ -108,7 +107,6 @@ events.on('card:action', () => {
   } else {
     cart.addItem(product);
   }
-  events.emit('cart:change');
   modal.close();
 });
 
@@ -123,7 +121,6 @@ events.on('basket:remove', (data: { id: string }) => {
   const product = productCatalog.getProduct(data.id);
   if (product) {
     cart.removeItem(product);
-    events.emit('cart:change');
   }
 });
 
@@ -173,7 +170,6 @@ events.on('contacts:submit', () => {
     .then((response) => {
       cart.clearCart();
       buyer.clearBuyer();
-      events.emit('cart:change');
       modal.content = successView.render({ total: response.total });
     })
     .catch((error) => console.error('Ошибка при оформлении заказа:', error));
@@ -188,8 +184,6 @@ events.on('form:change', (data: Record<string, string>) => {
   if (field === 'address') buyer.setAddress(value);
   if (field === 'email') buyer.setEmail(value);
   if (field === 'phone') buyer.setPhone(value);
-
-  events.emit('buyer:change');
 });
 
 // Обновление состояния форм по данным покупателя
@@ -213,14 +207,9 @@ events.on('success:close', () => modal.close());
 events.on('modal:close', () => modal.close());
 
 // Старт приложения
-
-cart.clearCart();
-buyer.clearBuyer();
-
 larekApi
   .getProducts()
   .then((response) => {
     productCatalog.setProducts(response.items);
-    events.emit('products:loaded');
   })
   .catch((error) => console.error('Ошибка при загрузке товаров:', error));

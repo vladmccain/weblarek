@@ -13,12 +13,13 @@ export class Modal extends Component<IModal> {
     this.closeButton = ensureElement<HTMLButtonElement>('.modal__close', this.container);
     this.contentElement = ensureElement<HTMLElement>('.modal__content', this.container);
 
-    this.closeButton.addEventListener('click', () => this.events.emit('modal:close'));
+    // Клик по крестику - закрываем сами себя
+    this.closeButton.addEventListener('click', () => this.close());
 
-    // клик по оверлею (вне контента) тоже закрывает окно
+    // Клик по оверлею - тоже закрываем сами себя
     this.container.addEventListener('click', (event) => {
       if (event.target === this.container) {
-        this.events.emit('modal:close');
+        this.close();
       }
     });
   }
@@ -34,5 +35,7 @@ export class Modal extends Component<IModal> {
   close(): void {
     this.container.classList.remove('modal_active');
     this.contentElement.replaceChildren();
+    // Эмитим событие, чтобы презентер узнал о закрытии
+    this.events.emit('modal:close');
   }
 }
